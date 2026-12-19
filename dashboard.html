@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NovaBot · Cloutshare</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0c0e;color:#f7f6f3;font:15px/1.5 system-ui;color-scheme:dark}header,section,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{height:76px;border-bottom:1px solid #292a2d;padding:0 5%;font-size:18px;letter-spacing:-.6px}i{display:inline-block;width:30px;height:30px;background:repeating-linear-gradient(115deg,#ff5024 0 6px,transparent 6px 9px);border-radius:50%}small,label,p,time{color:#a4a6af;font-size:13px}main{width:min(1100px,91%);margin:6vh auto}h1,h2{letter-spacing:-.045em;line-height:1.1}h1{font-size:clamp(32px,5vw,48px);margin:14px 0}h2{font-size:20px}em{color:#ff643e;font:600 11px monospace;letter-spacing:1.6px;font-style:normal}button,input,textarea,select{font:inherit;border:1px solid #343539;background:#191a1e;color:inherit;border-radius:9px;padding:11px 15px}button,summary,select{cursor:pointer}button:hover{border-color:#ff5024}.primary{background:#ff5024;color:#160901;font-weight:650;border:none}input,textarea{width:100%;margin:6px 0 18px;color:white;background:#101114}input[type=checkbox]{width:auto;margin-right:8px;accent-color:#ff5024}article,dialog,#login{border:1px solid #2a2b2f;border-radius:17px;background:#141518;padding:24px}article{flex:1;min-width:150px}strong{font-size:36px;display:block;letter-spacing:-1.5px}section{margin:25px 0 38px}.push{margin-left:auto}#login,dialog{width:min(440px,94%);padding:32px}#login{margin:12vh auto;background:radial-gradient(ellipse at top right,#492014,transparent 55%),#141518}#login button{width:100%}dialog::backdrop{background:#000a}details{padding:18px 0;border-bottom:1px solid #28292c;overflow-wrap:anywhere}summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}summary span{flex:1;min-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}details p{white-space:pre-wrap}output{display:block;color:#ff805f;margin-top:12px}.sent{color:#8adaae}.empty{text-align:center;padding:50px 10px}#companies button{margin:6px 8px 0 0} [hidden]{display:none!important}
+</style>
+<header><i></i><b>Cloutshare</b><small>/ &nbsp; NovaBot</small><button class="push" id="logout" hidden>Sign out</button></header>
+<main>
+<form id="login"><em>ADMIN CONSOLE</em><h1>NovaBot</h1><p>Manage WhatsApp assistants and review replies.</p><label>Admin token<input id="token" type="password" required autocomplete="current-password"></label><button class="primary">Sign in →</button><output id="error"></output></form>
+<div id="home" hidden><div class="row"><div><em>WHATSAPP CLOUD API</em><h1>Overview</h1><small id="health"></small></div><button id="refresh" class="push">Refresh</button><button id="add" class="primary">+ Add business</button></div>
+<section id="stats"></section><h2>Businesses</h2><div id="companies"></div>
+<section><article><div class="row"><h2>Recent messages</h2><select aria-label="Filter by business" id="filter" class="push"></select></div><small>Latest 100 across all businesses · Expand to read replies</small><div id="feed"></div></article></section></div>
+<dialog id="editor"><form id="edit"><h2>Business settings</h2><label>Business name<input id="business" maxlength="80" required></label><label>Meta phone number ID<input id="phone" pattern="[0-9]{5,24}" required></label><label>Business facts and reply instructions<textarea id="promptText" rows="6" maxlength="4000" required></textarea></label><label><input type="checkbox" id="active">Enable automatic replies</label><p id="note"></p><div class="row"><button type="button" id="cancel">Cancel</button><button class="primary push">Save business</button></div><output id="issue"></output></form></dialog></main>
+<script>
+const $=id=>document.getElementById(id)
+let key='',data
+function el(tag,text,cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
+async function api(body){
+ const r=await fetch('/api',{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:body&&JSON.stringify(body)})
+ if(!r.ok)throw Error(r.status===401?'Invalid admin token.':'Request failed. Check settings and retry.')
+ if(!body)return r.json()
+}
+function edit(t={}){
+ $('business').value=t.name||'';$('phone').value=t.phone||'';$('phone').readOnly=!!t.phone
+ $('promptText').value=t.instructions||'';$('active').checked=!!t.active;$('active').disabled=!data.ready
+ $('note').textContent=data.ready?'Only enable after connecting the Meta webhook.':'Configure provider secrets to enable replies.'
+ $('issue').textContent='';$('editor').showModal()
+}
+function render(){
+ const id=$('filter').value
+ $('stats').replaceChildren()
+ for(const [k,label] of [['total','Texts processed'],['sent','Accepted by Meta'],['failed','Failed']]){
+ const card=el('article','');card.append(el('small',label),el('strong',data.stats.reduce((n,s)=>n+(!id||s.phone===id?s[k]:0),0)),el('small','Today · UTC'));$('stats').append(card)}
+ $('feed').replaceChildren()
+ for(const m of data.messages.filter(m=>!id||m.phone===id)){
+ const d=el('details',''),s=el('summary','')
+ s.append(el('b',data.tenants.find(t=>t.phone===m.phone)?.name+' · ••'+m.suffix),el('span',m.body),el('time',new Date(m.created).toLocaleString()),el('small',m.state==='sent'?'Accepted':m.state,m.state))
+ d.append(s,el('p',m.body),el('em','NOVABOT'),el('p',m.reply||'No reply generated'));$('feed').append(d)}
+ if(!$('feed').children.length)$('feed').append(el('p','No messages in this view yet.','empty'))
+}
+async function load(){
+ data=await api();$('login').hidden=true;$('home').hidden=$('logout').hidden=false
+ $('health').textContent=(data.ready?'Provider secrets configured':'Provider secrets missing')+' · 100 texts/day shared limit'
+ const f=$('filter'),old=f.value;f.replaceChildren(new Option('All businesses',''));$('companies').replaceChildren()
+ for(const t of data.tenants){const b=el('button',t.name+' · '+(t.active?'Active':'Paused')+' ↗');b.onclick=()=>edit(t);$('companies').append(b);f.add(new Option(t.name,t.phone))}
+ if(!data.tenants.length)$('companies').append(el('p','Add your first business with its Meta phone number ID.'))
+ f.value=old;render()
+}
+$('login').onsubmit=async ev=>{ev.preventDefault();key=$('token').value;$('token').value='';try{await load()}catch(e){$('error').textContent=e.message}}
+$('refresh').onclick=()=>load().catch(e=>$('health').textContent=e.message)
+$('logout').onclick=()=>location.reload()
+$('filter').onchange=render;$('add').onclick=()=>edit();$('cancel').onclick=()=>$('editor').close()
+$('edit').onsubmit=async ev=>{ev.preventDefault();try{await api({phone:$('phone').value,name:$('business').value,instructions:$('promptText').value,active:$('active').checked});await load();$('editor').close()}catch(e){$('issue').textContent=e.message}}
+</script></html>

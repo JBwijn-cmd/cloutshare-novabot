@@ -1,0 +1,2 @@
+{"name":"cloutshare-novabot","private":true,"type":"module","scripts":{"test":"node --test","build":"wrangler deploy --dry-run","dev":"wrangler dev"},"devDependencies":{"wrangler":"4.176.0"}}
+

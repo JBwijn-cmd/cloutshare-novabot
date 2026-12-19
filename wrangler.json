@@ -1,0 +1,10 @@
+{
+  "name":"cloutshare-novabot",
+  "main":"worker.js",
+  "compatibility_date":"2026-06-01",
+  "workers_dev":true,
+  "preview_urls":false,
+  "vars":{"MODEL":"gemini-3.1-flash-lite","GRAPH":"v25.0"},
+  "d1_databases":[{"binding":"DB","database_name":"novabot-db","database_id":"00000000-0000-0000-0000-000000000000"}],
+  "triggers":{"crons":["17 3 * * *"]}
+}
